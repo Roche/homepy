@@ -1,4 +1,4 @@
-# `homepy`
+# homepy
 
 <img src="./docs/images/logo.png" width="50%">
 
@@ -108,4 +108,3 @@ test_gpu_sampling()
 ```
 
 If the above runs without errors, then you are ready to run inference on your GPU!
-# homepy

@@ -39,7 +39,7 @@ As one moves down the levels in the tree, each node can branch out producing mul
 You can do a basic install of `homepy` using pip as
 
 ```bash
-pip install git+https://github.com/pymc-labs/homepy.git
+pip install git+https://github.com/Roche/homepy.git
 ```
 
 However, to get the most out of the package, we strongly recommend that you also install jax and dask. In our github repository, we provide a conda environment file to help you install all of the optional dependencies and get the package ready to sample using GPUs.
@@ -48,7 +48,7 @@ However, to get the most out of the package, we strongly recommend that you also
 
 1. Clone homepy repository (skip this step if it was already cloned)
 
-    `git clone git@github.com:pymc-labs/homepy.git`
+    `git clone https://github.com/Roche/homepy.gitt`
 
 2. Go to cloned homepy repository directory
 

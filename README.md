@@ -80,20 +80,22 @@ However, to get the most out of the package, we strongly recommend that you also
 
 We can run inference on the GPU using jax. To check if you can use your GPU for sampling you need to do the following:
 
+
 ```python
 import jax
-from jax.lib import xla_bridge
+from jax.extend import backend
 
 print(jax.devices())
-assert xla_bridge.get_backend().platform == "gpu"
+device_name = backend.get_backend().platform
+assert device_name == "gpu", f"Expected GPU backend, but got {device_name}"
 ```
 
-If `jax.devices()` does not show `GpuDevice` or the assertion fails, you might need to install a specific jax and jaxlib version with support for your GPU. For example, if you have CUDA version 11.0 and CuDNN 8.2, then you will need to run
+If `jax.devices()` does not show `GpuDevice` or `CudaDevice` the assertion fails, you might need to install a specific jax and jaxlib version with support for your GPU. For example, if you have CUDA version 11.0 and CuDNN 8.2, then you will need to run
 
 ```bash
 pip install "jax[cuda11_cudnn82]" -f \
 https://storage.googleapis.com/jax-releases/jax_cuda_releases.html \
-cuda version
+cuda version 
 ```
 
 Please check the [jax documentation](https://github.com/google/jax#pip-installation-gpu-cuda) for more information.

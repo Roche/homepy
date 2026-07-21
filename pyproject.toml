@@ -1,0 +1,101 @@
+[build-system]
+build-backend = "setuptools.build_meta"
+requires = [
+    "setuptools>=62.6.0"
+]
+
+[tool.setuptools]
+packages = ["homepy", "homepy.blocks", "homepy.models"]
+
+[tool.distutils.bdist_wheel]
+universal = true
+
+[project]
+name = "homepy"
+description = "PyMC powered models for fast and scalable analysis of preclinical experiments"
+readme = "README.md"
+authors = [{ name = "Luciano Paz", email = "luciano.paz@pymc-labs.io" }]
+requires-python = ">=3.10"
+
+license = {file = "LICENSE"}
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "License :: OSI Approved :: Apache Software License",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+    "Topic :: Scientific/Engineering :: Medical Science Apps.",
+    "Operating System :: OS Independent"
+]
+
+dependencies = [
+    "pymc>=5.0.0,<6.0.0",
+    "pytensor>=2.8.0,<3.0.0",
+    "arviz>=0.20.0",
+    "numpyro>=0.15.0",
+    "numpy>=1.23.0",
+    "pandas>=1.4.3",
+    "xarray>=2022.3.0",
+    "scipy>=1.9.0",
+    "cython>=0.29.30",
+    "dask>=2022.6.0",
+    "matplotlib>=3.7",
+    "patsy>=0.5.2",
+    "graphviz>=0.20",
+    "scikit-learn>=1.1.1",
+    "seaborn>=0.11.2",
+    "omegaconf>=2.2.2",
+    "astunparse>=1.6.3",
+    "fastprogress>=1.0.3,<2"
+]
+
+dynamic = ["version"]
+
+[project.urls]
+
+repository = "https://github.com/pymc-labs/roche-preclinical-hd"
+
+[project.optional-dependencies]
+
+dev = [
+    "build",
+    "pytest>=7.1.2",
+    "pytest-cov>=4.0.0",
+    "pre-commit",
+    "twine"
+]
+
+lint = [
+    "ruff",
+    "mypy"
+]
+
+
+[tool.setuptools.dynamic]
+version = {attr = "homepy.__version__"}
+
+[tool.pytest.ini_options]
+minversion = "6.0"
+xfail_strict=true
+testpaths = "homepy/tests/ scripts/"
+addopts = "--verbose --cov=homepy/ --cov-config=.coveragerc --cov-report term-missing"
+
+[tool.mypy]
+module = "homepy"
+ignore_missing_imports = true
+
+[tool.pixi.project]
+channels = ["conda-forge"]
+platforms = ["osx-arm64", "osx-64", "linux-64"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"*.ipynb" = ["E741", "F841", "E731", "E402"]

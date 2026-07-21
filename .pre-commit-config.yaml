@@ -1,0 +1,63 @@
+exclude: ^(docs/logos|homepy/tests|)/
+repos:
+- repo: https://github.com/pre-commit/pre-commit-hooks
+  rev: v5.0.0
+  hooks:
+    -   id: check-merge-conflict
+    -   id: check-toml
+    -   id: check-yaml
+    -   id: debug-statements
+    -   id: end-of-file-fixer
+    -   id: no-commit-to-branch
+        args: [--branch, master]
+    -   id: requirements-txt-fixer
+        exclude: ^requirements-dev\.txt$
+    -   id: trailing-whitespace
+- repo: https://github.com/MarcoGorelli/madforhooks
+  rev: 0.4.1
+  hooks:
+    - id: no-print-statements
+      files: ^homepy/
+    - id: conda-env-sorter
+      files: ^conda-envs/environment-dev-py.+\.yml$
+- repo: https://github.com/astral-sh/ruff-pre-commit
+  rev: v0.12.7
+  hooks:
+  - id: ruff
+    types_or:
+    - python
+    - pyi
+    - jupyter
+    args:
+    - --fix
+    - --exit-non-zero-on-fix
+    exclude: ^(docs)
+  - id: ruff-format
+    types_or:
+    - python
+    - pyi
+    - jupyter
+    exclude: ^(docs)
+- repo: local
+  hooks:
+    - id: check-no-tests-are-ignored
+      additional_dependencies: [pandas,pyyaml]
+      entry: python scripts/check_all_tests_are_covered.py
+      files: ^\.github/workflows/pytest\.yml$
+      language: python
+      name: Check no tests are ignored
+      pass_filenames: false
+    - id: pip-from-conda
+      additional_dependencies: [pyyaml]
+      entry: python scripts/generate_pip_deps_from_conda.py
+      files: ^conda-envs/environment-dev-py.+.yml$
+      language: python
+      name: Generate pip dependency from conda
+- repo: https://github.com/lucianopaz/head_of_apache
+  rev: "0.1.1"
+  hooks:
+    - id: head_of_apache
+      args:
+        - --author
+        - PyMC Labs
+        - --last-year-present

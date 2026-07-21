@@ -1,0 +1,87 @@
+#   Copyright 2023 - present PyMC Labs
+#
+#   Licensed under the Apache License, Version 2.0 (the "License");
+#   you may not use this file except in compliance with the License.
+#   You may obtain a copy of the License at
+#
+#       http://www.apache.org/licenses/LICENSE-2.0
+#
+#   Unless required by applicable law or agreed to in writing, software
+#   distributed under the License is distributed on an "AS IS" BASIS,
+#   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#   See the License for the specific language governing permissions and
+#   limitations under the License.
+
+import sys
+
+import numpy as np
+import xarray
+from arviz import InferenceData
+
+from homepy.utils import (
+    compute_scalar_log_likelihood,
+    get_model_logp_function,
+    number_free_parameters,
+    number_observed_datapoints,
+)
+
+
+def BIC(idata, model):
+    ### Xue, J., Luo, Y. and Liang, F., 2017. Average (E) BIC-like criteria for Bayesian model selection. Work Pap [Internet].
+
+    n = number_observed_datapoints(model)
+    params = number_free_parameters(model)
+    lp = compute_scalar_log_likelihood(model, idata).mean()
+    print(f"{n=}, {params=}, {lp=}", file=sys.stdout)
+    BIC = -2 * lp + params * np.log(n)
+
+    return BIC
+
+
+def DIC(idata, model):
+    """Calculate the deviance information criterion of the samples in trace from model.
+
+    Read more theory here - in a paper by some of the leading authorities on Model Selection -
+    dx.doi.org/10.1111/1467-9868.00353
+    """
+    logp_fn = get_model_logp_function(model)
+
+    posterior = idata.posterior.stack(sample=("chain", "draw"))
+    var_values = [posterior[var.name] for var in logp_fn.maker.inputs]
+    mean_var_values = [val.mean("sample") for val in var_values]
+
+    mean_deviance = -2 * np.mean(
+        [
+            logp_fn(*(var_value.sel(sample=sample).values for var_value in var_values))
+            for sample in posterior.sample
+        ]
+    )
+    deviance_at_mean = -2 * logp_fn(*mean_var_values)
+
+    return 2 * mean_deviance - deviance_at_mean
+
+
+def ecdf_crps(observed: InferenceData, predicted: InferenceData) -> InferenceData:
+    """Compute empirical CDF Continuous Ranked Probability Score.
+    This is a measure of distributional goodness of fit of MCMC based forecasts
+
+    Reference
+    ---------
+    Kruger, Lercha, Thorarinsdottir, Gneiting (2020)
+    "Predictive Inference Based on Markov Chain Monte Carlo Output"
+    https://arxiv.org/pdf/1608.06802.pdf Eq. 9 Page 11.
+    """
+    x = predicted.stack(samples=["chain", "draw"]).data
+    # Samples is the last axis
+    m = x.shape[-1]
+    dims = [d for d in predicted.dims if d not in ["chain", "draw"]] + ["samples"]
+    coords = {k: v for k, v in predicted.coords.items() if k not in ["chain", "draw"]}
+    coords["samples"] = range(m)
+    xm = xarray.DataArray(np.sort(x, axis=-1), dims=dims, coords=coords)
+    return (
+        2
+        / m**2
+        * (
+            (xm - observed) * (m * xarray.where(observed < xm, 1, 0) - xm.samples - 0.5)
+        ).sum("samples")
+    )

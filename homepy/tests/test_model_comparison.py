@@ -54,7 +54,9 @@ class TestComparisonStatistics:
                 "mu": mu_trace_vals,
             }
 
-        trace = az.from_dict(posterior=posterior_dict)
+        trace = az.from_dict(
+            {"posterior": {k: np.asarray(v) for k, v in posterior_dict.items()}}
+        )
 
         mu_val = self.model.rvs_to_values[self.model["mu"]]
         sigma_val = self.model.rvs_to_values[self.model["sigma"]]
@@ -93,7 +95,9 @@ class TestComparisonStatistics:
                 "mu": mu_trace_vals,
             }
 
-        trace = az.from_dict(posterior=posterior_dict)
+        trace = az.from_dict(
+            {"posterior": {k: np.asarray(v) for k, v in posterior_dict.items()}}
+        )
 
         mu_val = self.model.rvs_to_values[self.model["mu"]]
         sigma_val = self.model.rvs_to_values[self.model["sigma"]]

@@ -21,7 +21,6 @@ except ModuleNotFoundError:
 
 if _jax_available:
     from jax import numpy as jnp
-    from pymc.distributions.multivariate import PosDefMatrix
     from pytensor.graph import Constant
     from pytensor.link.jax.dispatch import jax_funcify
     from pytensor.tensor.extra_ops import FillDiagonal
@@ -64,12 +63,5 @@ if _jax_available:
         def f(value, diagonal):
             i, j = jnp.diag_indices(min(value.shape[-2:]))
             return value.at[..., i, j].set(diagonal)
-
-        return f
-
-    @jax_funcify.register(PosDefMatrix)
-    def _jax_funcify_PosDefMatrix(op, node, **kwargs):
-        def f(m):
-            return ~jnp.isnan(jnp.linalg.cholesky(m)).any()
 
         return f

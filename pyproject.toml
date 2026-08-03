@@ -15,16 +15,15 @@ name = "homepy"
 description = "PyMC powered models for fast and scalable analysis of preclinical experiments"
 readme = "README.md"
 authors = [{ name = "Luciano Paz", email = "luciano.paz@pymc-labs.io" }]
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 
 license = {file = "LICENSE"}
 classifiers = [
     "Development Status :: 4 - Beta",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "License :: OSI Approved :: Apache Software License",
     "Intended Audience :: Science/Research",
     "Topic :: Scientific/Engineering",
@@ -34,11 +33,11 @@ classifiers = [
 ]
 
 dependencies = [
-    "pymc>=5.0.0,<6.0.0",
-    "pytensor>=2.8.0,<3.0.0",
-    "arviz>=0.20.0",
+    "pymc>=6.0.0,<7.0.0",
+    "pytensor>=3.0.0,<4.0.0",
+    "arviz>=1.0.0,<2.0.0",
     "numpyro>=0.15.0",
-    "numpy>=1.23.0",
+    "numpy>=1.25.0",
     "pandas>=1.4.3",
     "xarray>=2022.3.0",
     "scipy>=1.9.0",
@@ -92,6 +91,13 @@ ignore_missing_imports = true
 [tool.pixi.project]
 channels = ["conda-forge"]
 platforms = ["osx-arm64", "osx-64", "linux-64"]
+
+[tool.pixi.pypi-dependencies]
+homepy = { path = ".", editable = true }
+
+[tool.pixi.dependencies]
+pytest = ">=7.1.2"
+pytest-cov = ">=4.0.0"
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]

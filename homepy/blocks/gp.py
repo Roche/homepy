@@ -19,6 +19,7 @@ import warnings
 from typing import Any, Dict, Literal, Optional, Sequence, Tuple
 
 import arviz as az
+import arviz_stats  # noqa: F401 registers the azstats xarray accessor
 import astunparse
 import numpy as np
 import pandas as pd
@@ -33,6 +34,7 @@ from scipy import linalg
 
 from homepy.blocks.base import ModelBlock
 from homepy.blocks.distributions import HyperballUniform
+from homepy.blocks.linear import _plot_dist_all
 from homepy.nested_hierarchy_rvs import (
     ParametrizationType,
     RvsInLevelType,
@@ -593,7 +595,7 @@ class WithinBlockGP(ModelBlock):
 
     def calculate_relative_snr(
         self,
-        idata: az.InferenceData,
+        idata: xr.DataTree,
         name_prefix: Optional[str] = None,
         main_effect: Optional[Any] = None,
         reference: Optional[Any] = None,
@@ -649,7 +651,7 @@ class WithinBlockGP(ModelBlock):
 
     def calculate_signal_to_noise_ratio(
         self,
-        idata: az.InferenceData,
+        idata: xr.DataTree,
         name_prefix: Optional[str] = None,
         main_effect: Optional[Any] = None,
         reference: Optional[Any] = None,
@@ -683,7 +685,7 @@ class WithinBlockGP(ModelBlock):
 
     def summary_weights(
         self,
-        idata: az.InferenceData,
+        idata: xr.DataTree,
         name_prefix: Optional[str] = None,
         kind: Literal["all", "stats", "diagnostics"] = "stats",
         **kwargs,
@@ -703,7 +705,7 @@ class WithinBlockGP(ModelBlock):
 
     def summary_relative_snr(
         self,
-        idata: az.InferenceData,
+        idata: xr.DataTree,
         name_prefix: Optional[str] = None,
         main_effect: Optional[Any] = None,
         reference: Optional[Any] = None,
@@ -728,7 +730,7 @@ class WithinBlockGP(ModelBlock):
 
     def summary_signal_to_noise_ratio(
         self,
-        idata: az.InferenceData,
+        idata: xr.DataTree,
         name_prefix=None,
         main_effect=None,
         reference=None,
@@ -747,9 +749,25 @@ class WithinBlockGP(ModelBlock):
         )
         return az.summary(snr, kind="stats", coords=snr.coords, fmt=fmt)
 
+    @staticmethod
+    def _plot_marginal_dist(data, *, ax, color, label):
+        """Plot the KDE of the flattened samples on a matplotlib axis.
+
+        Replacement for the matplotlib-axis based ``arviz.plot_dist`` that was
+        removed in ArviZ 1.x.
+        """
+        flat = xr.DataArray(np.ravel(np.asarray(data)), dims=["sample"])
+        kde = flat.azstats.kde(dim="sample")
+        ax.plot(
+            kde.sel(plot_axis="x").values,
+            kde.sel(plot_axis="y").values,
+            color=color,
+            label=label,
+        )
+
     def plot_weights(
         self,
-        idata: az.InferenceData,
+        idata: xr.DataTree,
         name_prefix=None,
         **kwargs,
     ):
@@ -764,11 +782,11 @@ class WithinBlockGP(ModelBlock):
         ]
         weights = [n for n in data_vars if n not in coefs and "weight" in n]
         if len(weights) > 0:
-            return az.plot_posterior(idata, var_names=weights)
+            return _plot_dist_all(idata, weights)
 
     def plot_relative_snr(
         self,
-        idata: az.InferenceData,
+        idata: xr.DataTree,
         name_prefix=None,
         main_effect=None,
         reference=None,
@@ -796,7 +814,7 @@ class WithinBlockGP(ModelBlock):
                 else self.coef_dims[-1]
             )
         if observed_feature_dim is None:
-            az.plot_dist(
+            self._plot_marginal_dist(
                 relative_snr,
                 color="C0",
                 ax=ax,
@@ -805,7 +823,7 @@ class WithinBlockGP(ModelBlock):
         else:
             features = relative_snr.coords[observed_feature_dim]
             for i, feature in enumerate(features):
-                az.plot_dist(
+                self._plot_marginal_dist(
                     relative_snr.sel({observed_feature_dim: feature}),
                     color=f"C{i}",
                     ax=ax,
@@ -815,7 +833,7 @@ class WithinBlockGP(ModelBlock):
 
     def plot_signal_to_noise_ratio(
         self,
-        idata: az.InferenceData,
+        idata: xr.DataTree,
         name_prefix=None,
         main_effect=None,
         reference=None,
@@ -842,7 +860,7 @@ class WithinBlockGP(ModelBlock):
                 else self.coef_dims[-1]
             )
         if observed_feature_dim is None:
-            az.plot_dist(
+            self._plot_marginal_dist(
                 snr,
                 color="C0",
                 ax=ax,
@@ -851,7 +869,7 @@ class WithinBlockGP(ModelBlock):
         else:
             features = snr.coords[observed_feature_dim]
             for i, feature in enumerate(features):
-                az.plot_dist(
+                self._plot_marginal_dist(
                     snr.sel({observed_feature_dim: feature}),
                     color=f"C{i}",
                     ax=ax,
@@ -861,11 +879,11 @@ class WithinBlockGP(ModelBlock):
 
     @classmethod
     def _plot_gp_effect(
-        cls, idata: az.InferenceData, effect_name: str, time_dim: str = "time_bin"
+        cls, idata: xr.DataTree, effect_name: str, time_dim: str = "time_bin"
     ):
         effect_data = idata.posterior[effect_name]  # type: ignore
-        hdi_99 = az.hdi(effect_data, hdi_prob=0.99)
-        hdi_50 = az.hdi(effect_data, hdi_prob=0.50)
+        hdi_99 = az.hdi(effect_data, prob=0.99)
+        hdi_50 = az.hdi(effect_data, prob=0.50)
         mean = effect_data.mean(dim=["chain", "draw"])
         x = effect_data.coords.get(time_dim)
         extra_dims = [d for d in mean.dims if d not in ["chain", "draw", time_dim]]
@@ -880,14 +898,10 @@ class WithinBlockGP(ModelBlock):
         for coord_val, ax in zip(itertools.product(*extra_coords), axs):
             selector = dict(zip(extra_dims, coord_val))
             m = mean.sel(selector).values
-            low_hdi_50 = hdi_50.sel(**selector, hdi="lower").to_array().values.flatten()
-            high_hdi_50 = (
-                hdi_50.sel(**selector, hdi="higher").to_array().values.flatten()
-            )
-            low_hdi_99 = hdi_99.sel(**selector, hdi="lower").to_array().values.flatten()
-            high_hdi_99 = (
-                hdi_99.sel(**selector, hdi="higher").to_array().values.flatten()
-            )
+            low_hdi_50 = hdi_50.sel(**selector, ci_bound="lower").values.flatten()
+            high_hdi_50 = hdi_50.sel(**selector, ci_bound="upper").values.flatten()
+            low_hdi_99 = hdi_99.sel(**selector, ci_bound="lower").values.flatten()
+            high_hdi_99 = hdi_99.sel(**selector, ci_bound="upper").values.flatten()
             ax.fill_between(x, low_hdi_99, high_hdi_99, color="C0", alpha=0.3)
             ax.fill_between(x, low_hdi_50, high_hdi_50, color="C0", alpha=0.3)
             ax.plot(x, m, color="C0")
@@ -914,7 +928,7 @@ class WithinBlockGP(ModelBlock):
 
     def plot_gp(
         self,
-        idata: az.InferenceData,
+        idata: xr.DataTree,
         name_prefix: Optional[str] = "gp",
         time_dim: str = "time_bin",
         **kwargs,
@@ -1416,5 +1430,7 @@ class WithinBlockLKJCorrelatedGP(WithinBlockCorrelatedGPBase):
     ) -> TensorVariable:  # type: ignore
         model = pm.modelcontext(None)
         N_correl = len(model.coords[dim])
-        corr_vals = pm.LKJCorr(f"{name_prefix}correlator", N_correl, eta)
-        return cls.chol_corr(corr_vals, N_correl)
+        # Since PyMC 6, LKJCorr returns the full correlation matrix instead of
+        # the packed vector of upper-triangular values
+        corr = pm.LKJCorr(f"{name_prefix}correlator", n=N_correl, eta=eta)
+        return pt.linalg.cholesky(corr)

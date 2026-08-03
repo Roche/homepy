@@ -88,6 +88,9 @@ class BallTransform(Transform):
         r = radius[
             ..., None, None
         ]  # We add dimensions to ensure correct broadcasting in JAC
+        # Guard against division by zero: the r == 0 branch is discarded by the
+        # switch below, but backends like numba raise on non-finite det inputs
+        r = pt.switch(pt.eq(r, 0), 1.0, r)
         xixj = value[..., :, None] * value[..., None, :]
         dij = pt.full(xixj.shape, pt.eye(value.shape[-1]))
         JAC = (
@@ -96,7 +99,7 @@ class BallTransform(Transform):
             + 2 * pt.arctan(r) * dij / np.pi / r
         )
         return pt.switch(
-            pt.eq(radius, 0), pt.zeros_like(radius), pt.log(pt.abs(pt.nlinalg.det(JAC)))
+            pt.eq(radius, 0), pt.zeros_like(radius), pt.log(pt.abs(pt.linalg.det(JAC)))
         )
 
 
@@ -317,7 +320,7 @@ class GeneralizedPoisson(pm.distributions.Discrete):
         lam = pt.as_tensor_variable(pm.floatX(lam))
         return super().dist([mu, lam], **kwargs)
 
-    def moment(rv, size, mu, lam):
+    def support_point(rv, size, mu, lam):
         mean = pt.floor(mu / (1 - lam))
         if not rv_size_is_none(size):
             mean = pt.full(size, mean)

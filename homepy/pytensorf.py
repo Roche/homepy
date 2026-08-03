@@ -81,9 +81,14 @@ def clone_replace_rv_consistent(outputs, free_RVs, replace):
     # Due to https://github.com/aesara-devs/aesara/issues/1156 (historical Aesara issue)
     # We need to manually replace the input RVs in the cloned graph
     # using a clone_get_equiv
+    # Keep ownerless inputs (shared data, dim lengths, rng states) un-cloned so
+    # that PyMC's identity-based constant_data volatility checks keep working.
+    # The rng states are explicitly replaced with fresh generators below.
     clone_map = clone_get_equiv(
         [],
         outputs,
+        copy_inputs=False,
+        copy_orphans=False,
     )
     fg = FunctionGraph(None, [clone_map[o] for o in outputs], clone=False)
     # We need to clone the random streams so that the cloned RVs use different generators

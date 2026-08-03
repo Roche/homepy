@@ -15,11 +15,16 @@
 import warnings
 from typing import TYPE_CHECKING, Optional, Sequence, Tuple, Union
 
-import arviz as az
 import numpy as np
 import pandas as pd
 import pymc as pm
 import pytensor
+import xarray as xr
+
+try:
+    from numpy.lib.array_utils import normalize_axis_index  # numpy >= 2.0
+except ImportError:  # pragma: no cover - numpy < 2.0
+    from numpy.core.multiarray import normalize_axis_index
 from pytensor import tensor as pt
 
 if TYPE_CHECKING:
@@ -54,7 +59,7 @@ def CenteredNormal(
     along a given axis."""
     model = pm.modelcontext(None)
     ndim = len(dims)
-    axis = np.core.numeric.normalize_axis_index(axis, ndim)
+    axis = normalize_axis_index(axis, ndim)
     transpose_order = list(range(ndim))
     transpose_order[axis] = ndim - 1
     transpose_order[ndim - 1] = axis
@@ -113,9 +118,9 @@ def number_observed_datapoints(model: Union["Model", pm.Model]) -> int:
 
 
 def compute_scalar_log_likelihood(
-    model: Union["Model", pm.Model], idata: az.InferenceData
+    model: Union["Model", pm.Model], idata: xr.DataTree
 ) -> np.ndarray:
-    """Compute model scalar log-likelihood per draw in posterior InferenceData"""
+    """Compute model scalar log-likelihood per draw in the posterior group"""
     if not isinstance(model, pm.Model):
         model = model.model
 
@@ -148,7 +153,7 @@ def compute_scalar_log_likelihood(
         on_unused_input="ignore",
     )
 
-    posterior = idata.posterior.stack(sample=("chain", "draw"))
+    posterior = idata.posterior.dataset.stack(sample=("chain", "draw"))
     var_values = [posterior[var.name] for var in free_RVs]
 
     log_like = np.array(

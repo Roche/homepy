@@ -2,7 +2,8 @@ name: homepy-test
 channels:
   - conda-forge
 dependencies:
-  - arviz>0.20.0
+  - python>=3.12
+  - arviz>=1.0.0,<2.0.0
   - astunparse>=1.6.3
   - cython>=0.29.30
   - dask>=2022.6.0
@@ -11,12 +12,12 @@ dependencies:
   - jax>=0.3.14
   - lxml
   - matplotlib
-  - numpy>=1.23.0
+  - numpy>=1.25.0
   - numpyro>=0.15.0
   - omegaconf>=2.2.2
   - pandas>=1.4.3
   - patsy>=0.5.2
-  - pymc>=5.0.0,<6.0.0
+  - pymc>=6.0.0,<7.0.0
   - pytest>=7.1.2
   - pytest-cov>=4.0.0
   - scikit-learn>=1.1.1

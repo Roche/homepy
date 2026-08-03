@@ -41,6 +41,7 @@ from homepy.blocks import (
 )
 from homepy.models import Model
 from homepy.models.base import _try_json_dumps
+from pymc.sampling.forward import _build_constant_data
 from homepy.tests.utils import fake_dataset
 from matplotlib import pyplot as plt
 from pymc import Model as pymc_model
@@ -93,14 +94,20 @@ def test_model_init(
 @patch.object(Model, "get_nested_hierarchies", return_value=["level0", "level1"])
 @patch(
     "pymc.sample_posterior_predictive",
-    return_value=az.from_dict(posterior_predictive={"test": [1, 2, 3]}),
+    return_value=az.from_dict({"posterior_predictive": {"test": np.array([[1, 2, 3]])}}),
 )
 @patch(
     "pymc.sampling.jax.sample_numpyro_nuts",
-    return_value=az.from_dict(posterior={"test": [1, 2, 3]}),
+    return_value=az.from_dict({"posterior": {"test": np.array([[1, 2, 3]])}}),
 )
-@patch("pymc.sample", return_value=az.from_dict(posterior={"test": [1, 2, 3]}))
-@patch("pymc.sample_prior_predictive", return_value=az.from_dict(prior={"test": [1, 2, 3]}))
+@patch(
+    "pymc.sample",
+    return_value=az.from_dict({"posterior": {"test": np.array([[1, 2, 3]])}}),
+)
+@patch(
+    "pymc.sample_prior_predictive",
+    return_value=az.from_dict({"prior": {"test": np.array([[1, 2, 3]])}}),
+)
 def test_model_pymc_sampling_functions(
     sample_prior_predictive,
     sample,
@@ -150,7 +157,7 @@ def test_model_pymc_sampling_functions(
         idata=args[0], resample_groups=None, var_names=None
     )
     sample_posterior_predictive.assert_called_once_with(
-        *args, var_names=["a"], **kwargs
+        *args, sample_vars=["a"], **kwargs
     )
 
 
@@ -217,7 +224,7 @@ def prediction_gp_model():
         coords={"observation": fake_dataset.index, "feature": observed_features},
     )
     idata = model.sample_prior_predictive(prior_draws)
-    idata.add_groups({"posterior": idata.prior})
+    idata["posterior"] = idata.prior.dataset
     return model, idata, prior_draws, len(observed_features)
 
 
@@ -256,7 +263,7 @@ def prediction_gp_new_model(new_fake_dataset):
         coords={"observation": new_fake_dataset.index, "feature": observed_features},
     )
     idata = model.sample_prior_predictive(prior_draws)
-    idata.add_groups({"posterior": idata.prior})
+    idata["posterior"] = idata.prior.dataset
     return model, idata, prior_draws, len(observed_features)
 
 
@@ -295,7 +302,7 @@ def prediction_baseline_model():
         coords={"observation": fake_dataset.index, "feature": observed_features},
     )
     idata = model.sample_prior_predictive(prior_draws)
-    idata.add_groups({"posterior": idata.prior})
+    idata["posterior"] = idata.prior.dataset
     return model, idata, prior_draws, len(observed_features)
 
 
@@ -334,18 +341,22 @@ def test_model_batched_sample_posterior_predictive(
         for var_name in model.get_var_names_to_resample(idata, var_names=var_names)
     ]
     vars_in_trace_ = [model.model[var_name] for var_name in idata.posterior.data_vars]
-    constant_coords = set(model.model.coords)
+    idata_coords = {key: v.data for key, v in idata.posterior.coords.items()}
+    for group in ("observed_data", "constant_data"):
+        if group in idata.children:
+            idata_coords.update({key: v.data for key, v in idata[group].coords.items()})
+    constant_data_ = _build_constant_data({}, idata_coords, model.model)
     mock_compile_forward_sampling_function.assert_called_once_with(
         outputs=outputs_,
         vars_in_trace=vars_in_trace_,
         basic_rvs=model.model.basic_RVs,
-        constant_data={},
-        constant_coords=constant_coords,
+        constant_data=constant_data_,
+        volatile_vars=set(outputs_),
         allow_input_downcast=True,
         accept_inplace=True,
     )
 
-    assert isinstance(pp, az.InferenceData)
+    assert isinstance(pp, xr.DataTree)
     assert "posterior_predictive" in pp
 
     samples = pp.posterior_predictive.test_rv
@@ -388,20 +399,22 @@ def test_new_model_batched_sample_posterior_predictive(
         for var_name in new_model.get_var_names_to_resample(idata, var_names=var_names)
     ]
     vars_in_trace_ = [new_model.model[var_name] for var_name in idata.posterior.data_vars]
+    idata_coords = {key: v.data for key, v in idata.posterior.coords.items()}
+    for group in ("observed_data", "constant_data"):
+        if group in idata.children:
+            idata_coords.update({key: v.data for key, v in idata[group].coords.items()})
+    constant_data_ = _build_constant_data({}, idata_coords, new_model.model)
     mock_compile_forward_sampling_function.assert_called_once_with(
         outputs=outputs_,
         vars_in_trace=vars_in_trace_,
         basic_rvs=new_model.model.basic_RVs,
-        constant_data={},
-        constant_coords={
-            dim for dim in new_model.model.coords
-            if dim not in ['C_99_ids', 'observation', 'C_cage']
-        },
+        constant_data=constant_data_,
+        volatile_vars=set(outputs_),
         allow_input_downcast=True,
         accept_inplace=True,
     )
 
-    assert isinstance(pp, az.InferenceData)
+    assert isinstance(pp, xr.DataTree)
     assert "posterior_predictive" in pp
 
     samples = pp.posterior_predictive.test_rv
@@ -682,7 +695,9 @@ def test_resample_groups(batched_prediction, prediction_baseline_model, caplog):
     caplog.set_level(logging.INFO)
 
     model, idata, _, _ = prediction_baseline_model
-    idata = idata.copy()
+    # DataTree.copy is shallow by default, so we need a deep copy to avoid
+    # leaking the in-place disturbances below into the module-scoped fixture
+    idata = idata.copy(deep=True)
 
     if batched_prediction:
         batch_size = 50
@@ -751,7 +766,7 @@ def test_try_json_dumps():
     bad = {"a": np.array(0)}
     msg = re.escape(
         "Could not convert config dict to json format. It will not be stored as an "
-        "attribute of the InferenceData.\n Error: Object of type ndarray is not JSON "
+        "attribute of the inference data.\n Error: Object of type ndarray is not JSON "
         "serializable"
     )
     with pytest.warns(UserWarning, match=msg):
@@ -880,7 +895,7 @@ def get_parent_random_variable_apply(graph):
 def test_compile_between_and_within_subjects(simple_fake_model):
     model = simple_fake_model
     idata = model.sample_prior_predictive(1)
-    idata.posterior = idata.prior
+    idata["posterior"] = idata.prior.dataset
     random_rvs = model.get_random_effects_rvs(["cage", "ids"])
     func = model.compile_between_and_within_subjects(
         means=list(model.get_observed_means().values()),
@@ -892,6 +907,9 @@ def test_compile_between_and_within_subjects(simple_fake_model):
             time_bins_column="bins",
         )[0],
         idata=idata,
+        # Keep the graph unoptimized so that the structural assertions below
+        # can still find the named variables
+        mode="FAST_COMPILE",
     )
     # Assert that the random effect RVs are not inputs to the function
     assert (
@@ -909,8 +927,10 @@ def test_compile_between_and_within_subjects(simple_fake_model):
         else:
             return name
 
-    within = func.maker.fgraph.outputs[0].owner.inputs[1]
-    between = func.maker.fgraph.outputs[0].owner.inputs[2]
+    # PyTensor >= 3 stores the Join axis as an op parameter instead of the
+    # first input, so the stacked branches are inputs 0 and 1
+    within = func.maker.fgraph.outputs[0].owner.inputs[0]
+    between = func.maker.fgraph.outputs[0].owner.inputs[1]
     for level in random_rvs.values():
         orig_rv0 = level[0][1]
         within_rv = get_parent_random_variable_apply(
@@ -991,9 +1011,10 @@ def test_expected_observations_numerics():
         coords={"observation": data.index, "feature": ["obs"]},
     )
 
-    idata = az.InferenceData(
-        posterior=xr.Dataset(
-            dict(
+    idata = xr.DataTree.from_dict(
+        {
+            "posterior": xr.Dataset(
+                dict(
                 intercept_prior_mu=xr.DataArray(
                     np.zeros((4, 1000, 1)),
                     dims=["chain", "draw", "feature"],
@@ -1029,8 +1050,9 @@ def test_expected_observations_numerics():
                     dims=["chain", "draw", "feature"],
                     coords={"chain": range(4), "draw": range(1000), "feature": ["obs"]},
                 ),
-            ),
-        )
+                )
+            )
+        }
     )
     expected_observations = model.expected_observations(
         idata,
@@ -1075,7 +1097,7 @@ def fake_idata(fake_model):
             dims=dims,
             coords={dim: list(coords[dim]) for dim in dims},
         )
-    return az.InferenceData(posterior=xr.Dataset(data_vars))
+    return xr.DataTree.from_dict({"posterior": xr.Dataset(data_vars)})
 
 
 def test_expected_observations(fake_model, fake_idata):
@@ -1112,7 +1134,7 @@ def test_expected_observations(fake_model, fake_idata):
     assert np.array_equal(np.sort(expected_observations.coords["bins"]), np.arange(10))
     assert (
         expected_observations.coords["sample"]
-        == idata.posterior.stack(sample=["chain", "draw"]).sample
+        == idata.posterior.dataset.stack(sample=["chain", "draw"]).sample
     ).all()
     for rv_name, eobs in expected_observations.data_vars.items():
         assert set(eobs.dims) == set(
@@ -1145,7 +1167,7 @@ def test_get_var_names_to_resample():
     test_dataset = dataset
 
     train_model = _testing_model(train_dataset)
-    idata = train_model.sample_prior_predictive(samples=10)
+    idata = train_model.sample_prior_predictive(draws=10)
     idata.posterior = idata.prior
 
     model = _testing_model(test_dataset)

@@ -19,7 +19,6 @@ from collections import namedtuple
 from copy import copy
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
-import arviz as az
 import numpy as np
 import pandas as pd
 import pymc as pm
@@ -29,6 +28,7 @@ from fastprogress import progress_bar as _progress_bar
 from matplotlib import pyplot as plt
 from pymc.distributions.moments.means import mean
 from pymc.sampling import compile_forward_sampling_function
+from pymc.sampling.forward import _build_constant_data
 from pymc.util import point_wrapper
 from pytensor import tensor as pt
 from pytensor.compile import SharedVariable
@@ -64,7 +64,7 @@ def _try_json_dumps(file):
     except Exception as exc:
         warnings.warn(
             "Could not convert config dict to json format. It will not be stored as an "
-            f"attribute of the InferenceData.\n Error: {exc}",
+            f"attribute of the inference data.\n Error: {exc}",
             UserWarning,
         )
         return "{}"
@@ -159,7 +159,7 @@ class Model:
 
     def get_var_names_to_resample(
         self,
-        idata: az.InferenceData,
+        idata: xr.DataTree,
         resample_groups: Optional[Sequence[Dict]] = None,
         var_names: Optional[Sequence[str]] = None,
     ):
@@ -204,10 +204,14 @@ class Model:
         )
 
         with self:
+            # PyMC >= 6 distinguishes between ``var_names`` (variables to return)
+            # and ``sample_vars`` (variables to re-sample). We want the old
+            # ``var_names`` behavior of PyMC 5, where the selected variables were
+            # resampled instead of being taken from the trace.
             idata = pm.sample_posterior_predictive(
                 idata,
                 *args,
-                var_names=var_names,
+                sample_vars=var_names,
                 **kwargs,
             )
         idata.posterior_predictive.attrs["config"] = _try_json_dumps(self.config)
@@ -237,7 +241,7 @@ class Model:
         if "coords" not in idata_kwargs:
             idata_kwargs["coords"] = {}
 
-        sdata = idata.posterior.stack(stacked=["chain", "draw"])
+        sdata = idata.posterior.dataset.stack(stacked=["chain", "draw"])
         for k, v in sdata.data_vars.items():
             sdata[k] = v.transpose(*("stacked", *v.dims[:-1]))
         nsamples = sdata.stacked.size
@@ -260,36 +264,33 @@ class Model:
         compile_kwargs.setdefault("allow_input_downcast", True)
         compile_kwargs.setdefault("accept_inplace", True)
 
-        constant_data: Dict[str, np.ndarray] = {}
-        _constant_data = getattr(idata, "constant_data", None)
-        if _constant_data is not None:
-            constant_data.update({str(k): v.data for k, v in _constant_data.items()})
+        trace_constant_data: Dict[str, np.ndarray] = {}
+        if "constant_data" in idata.children:
+            trace_constant_data.update(
+                {str(k): v.data for k, v in idata.constant_data.items()}
+            )
         idata_coords = {key: v.data for key, v in idata.posterior.coords.items()}
-        if "observed_data" in idata.groups():
+        if "observed_data" in idata.children:
             idata_coords.update(
                 {key: v.data for key, v in idata.observed_data.coords.items()}
             )
-        if "constant_data" in idata.groups():
+        if "constant_data" in idata.children:
             idata_coords.update(
                 {key: v.data for key, v in idata.constant_data.coords.items()}
             )
 
-        constant_coords = set()
-        for dim, coord in idata_coords.items():
-            current_coord = self.model.coords.get(dim, None)
-            if (
-                current_coord is not None
-                and len(coord) == len(current_coord)
-                and np.all(coord == np.asarray(current_coord))
-            ):
-                constant_coords.add(dim)
+        constant_data = _build_constant_data(
+            trace_constant_data, idata_coords, self.model
+        )
 
         _sample_fn, volatile_basic_rvs = compile_forward_sampling_function(
             outputs=outputs,
             vars_in_trace=vars_in_trace,
             basic_rvs=self.model.basic_RVs,
             constant_data=constant_data,
-            constant_coords=constant_coords,
+            # In PyMC < 6, output variables were always considered volatile and
+            # were thus resampled. PyMC >= 6 requires this to be explicit.
+            volatile_vars=set(outputs),
             **compile_kwargs,
         )
         sample_fn = point_wrapper(_sample_fn)
@@ -350,14 +351,14 @@ class Model:
                 ikwargs.setdefault("idata_orig", idata)
                 ikwargs.setdefault("inplace", True)
             return pm.predictions_to_inference_data(ppc_trace, **ikwargs)
-        converter = pm.backends.arviz.InferenceDataConverter(
+        converter = pm.backends.arviz.DataTreeConverter(
             posterior_predictive=ppc_trace, **ikwargs
         )
         converter.nchains = 1
         converter.ndraws = nsamples
         idata_pp = converter.to_inference_data()
         if extend_inferencedata:
-            idata.extend(idata_pp)
+            idata.update(idata_pp)
             return idata
         return idata_pp
 
@@ -444,7 +445,7 @@ class Model:
 
         if "posterior_predictive" not in idata:
             raise ValueError(
-                "No posterior_predictive group found in the supplied InferenceData object. "
+                "No posterior_predictive group found in the supplied inference data. "
                 "Please, draw posterior predictive samples first either with either"
                 "sample_posterior_predictive or batched_sample_posterior_predictive."
             )
@@ -796,7 +797,7 @@ class Model:
 
     def expected_observations(
         self,
-        idata: az.InferenceData,
+        idata: xr.DataTree,
         random_effects: List[str],
         long_term_column: Optional[str] = None,
         time_bins_column: str = "bins",
@@ -808,8 +809,8 @@ class Model:
 
         Parameters
         ----------
-        idata : arviz.InferenceData
-            An ``InferenceData`` object that holds the inferred posterior of the model.
+        idata : xarray.DataTree
+            A ``DataTree`` object that holds the inferred posterior of the model.
         random_effects : List[str]
             A list of the level names in the model's hierarchy tree that establish the cut between
             levels that are assumed to represent fixed effects and those that are assumed to
@@ -972,7 +973,7 @@ class Model:
         means: List[TensorVariable],
         grouped_random_effects_rvs: Dict[random_effect_key, List[TensorVariable]],
         observation_indexes: Sequence[np.ndarray],
-        idata: az.InferenceData,
+        idata: xr.DataTree,
         **kwargs,
     ) -> Callable[..., Union[np.ndarray, List[np.ndarray]]]:
         """Compile a PyTensor function that computes the expected means on the desired observation
@@ -988,8 +989,8 @@ class Model:
         observation_indexes : List[numpy.ndarray]
             The list of observed indexes from the ``means`` tensor to take for every fixed effect
             combination.
-        idata : arviz.InferenceData
-            An ``InferenceData`` object that holds the inferred posterior of the model.
+        idata : xarray.DataTree
+            A ``DataTree`` object that holds the inferred posterior of the model.
         Extra keywords
             Any other key word arguments are forwarded to
             ``pymc.sampling.compile_forward_sampling_function``. For example, you can specify that
@@ -998,7 +999,7 @@ class Model:
         Returns
         -------
         function : Callable[..., Union[np.ndarray, List[np.ndarray]]]
-            A function that ingests points from the ``InferenceData`` posterior and returns a tuple.
+            A function that ingests points from the ``DataTree`` posterior and returns a tuple.
             Each entry corresponds to the expected observation for each observed random variable.
             The returned arrays will have shape ``(len(observation_indexes), 2, n_time_bins, ...)``.
             The first axis represents the random effect (within or between fixed effects),
@@ -1024,7 +1025,13 @@ class Model:
         resampled_vars = [
             [rv for _, rv in group] for group in grouped_random_effects_rvs.values()
         ]
-        clone_map = pytensor.graph.basic.clone_get_equiv([], means)
+        # Keep ownerless inputs (shared data, dim lengths, rng states) un-cloned.
+        # PyMC >= 6 matches constant_data by variable identity, so cloned shared
+        # dim-length variables would be treated as volatile and force every
+        # dependent variable to be resampled instead of read from the trace.
+        clone_map = pytensor.graph.basic.clone_get_equiv(
+            [], means, copy_inputs=False, copy_orphans=False
+        )
         means = [clone_map[m] for m in means]
         free_RVs = [clone_map[rv] for rv in self.model.free_RVs if rv in clone_map]
 
@@ -1100,27 +1107,36 @@ class Model:
         # The second argument that is returned by compile_forward_sampling_function
         # is the resampled variables, so we ignore it
         idata_coords = {key: v.data for key, v in idata.posterior.coords.items()}
-        if "observed_data" in idata.groups():
+        if "observed_data" in idata.children:
             idata_coords.update(
                 {key: v.data for key, v in idata.observed_data.coords.items()}
             )
-        if "constant_data" in idata.groups():
+        if "constant_data" in idata.children:
             idata_coords.update(
                 {key: v.data for key, v in idata.constant_data.coords.items()}
             )
-        constant_coords = {
-            dim
-            for dim, coord in self.model.coords.items()
-            if dim not in idata_coords
-            or np.array_equal(np.asarray(coord), idata_coords[dim])
-        }
+        trace_constant_data = (
+            {str(k): v.data for k, v in idata.constant_data.items()}
+            if "constant_data" in idata.children
+            else {}
+        )
+        constant_data = _build_constant_data(
+            trace_constant_data, idata_coords, self.model
+        )
+        # Dims that are not present in the trace coords are assumed to not have
+        # changed since inference. PyMC's _build_constant_data conservatively
+        # treats their shared dim-length variables as volatile, which would
+        # force every dependent variable to be resampled instead of being read
+        # from the trace.
+        for dim, length_var in self.model.dim_lengths.items():
+            if dim not in idata_coords and isinstance(length_var, SharedVariable):
+                constant_data.setdefault(length_var, int(length_var.get_value()))
 
         return compile_forward_sampling_function(
             expected_values,
             vars_in_trace=vars_in_trace,
             basic_rvs=basic_RVs,
-            constant_data=getattr(idata, "constant_data", None),
-            constant_coords=constant_coords,
+            constant_data=constant_data,
             **kwargs,
         )[0]
 

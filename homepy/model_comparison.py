@@ -16,7 +16,6 @@ import sys
 
 import numpy as np
 import xarray
-from arviz import InferenceData
 
 from homepy.utils import (
     compute_scalar_log_likelihood,
@@ -46,7 +45,7 @@ def DIC(idata, model):
     """
     logp_fn = get_model_logp_function(model)
 
-    posterior = idata.posterior.stack(sample=("chain", "draw"))
+    posterior = idata.posterior.dataset.stack(sample=("chain", "draw"))
     var_values = [posterior[var.name] for var in logp_fn.maker.inputs]
     mean_var_values = [val.mean("sample") for val in var_values]
 
@@ -61,7 +60,9 @@ def DIC(idata, model):
     return 2 * mean_deviance - deviance_at_mean
 
 
-def ecdf_crps(observed: InferenceData, predicted: InferenceData) -> InferenceData:
+def ecdf_crps(
+    observed: xarray.DataArray, predicted: xarray.DataArray
+) -> xarray.DataArray:
     """Compute empirical CDF Continuous Ranked Probability Score.
     This is a measure of distributional goodness of fit of MCMC based forecasts
 

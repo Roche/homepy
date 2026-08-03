@@ -253,9 +253,10 @@ def main(
     eo = _eo.sel(random_effect="within").unstack("sample").y
     ed_control = eo.sel(group="control") - eo.sel(group="disease")
     ed_treated = eo.sel(group="treated") - eo.sel(group="disease")
-    rhat = az.rhat(_eo)
-    ess = az.ess(_eo)
-    mcse = az.mcse(_eo)
+    _eo_unstacked = _eo.unstack("sample")
+    rhat = az.rhat(_eo_unstacked)
+    ess = az.ess(_eo_unstacked)
+    mcse = az.mcse(_eo_unstacked)
     convergence_stats = xr.Dataset(
         {
             "diverging": idata.sample_stats.diverging,

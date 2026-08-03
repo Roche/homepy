@@ -60,7 +60,7 @@ class TestBallTransform:
         log_jac_det = ballTransform.log_jac_det(value)
 
         phi_inv = ballTransform.backward(value)
-        log_jac_det_ref = pt.log(pt.abs(pt.nlinalg.det(pt.jacobian(phi_inv, value))))
+        log_jac_det_ref = pt.log(pt.abs(pt.linalg.det(pt.jacobian(phi_inv, value))))
 
         test_value = _get_hyperball_uniform_test_value(dim=4, alpha=1.0)
         assert np.isclose(
@@ -179,7 +179,7 @@ class TestHyperballUniform:
             x2 = HyperballUniform("x2", dim=dim, alpha=10.0, shape=shape, transform=None)
 
             extra_kwargs = dict(return_inferencedata=False)
-            prior = pm.sample_prior_predictive(samples=1000, **extra_kwargs)
+            prior = pm.sample_prior_predictive(draws=1000, **extra_kwargs)
         assert prior["x0"].shape == (1000,) + shape
         for i in range(3):
             assert np.all(np.abs(prior[f"x{i}"].mean(0)) < 0.1)
@@ -195,7 +195,7 @@ class TestHyperballUniform:
         with pm.Model() as model:
             x = HyperballUniform("x", dim=dim, alpha=alpha)
             extra_kwargs = dict(return_inferencedata=False)
-            ancestral = pm.sample_prior_predictive(samples=500, random_seed=42, **extra_kwargs)
+            ancestral = pm.sample_prior_predictive(draws=500, random_seed=42, **extra_kwargs)
             mcmc = pm.sample(
                 draws=500, chains=1, init="adapt_full", random_seed=42, return_inferencedata=False
             )

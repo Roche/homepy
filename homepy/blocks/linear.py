@@ -16,8 +16,11 @@ import warnings
 from typing import Any, Dict, Optional, Sequence, Union
 
 import arviz as az
+import arviz_plots as azp
 import numpy as np
 import pymc as pm
+import xarray as xr
+from arviz_base import rc_context
 from pandas import Index
 from pytensor import tensor as pt
 
@@ -31,6 +34,21 @@ __all__ = [
     "LinearLongTermTrend",
     "QuadraticLongTermTrend",
 ]
+
+
+def _plot_dist_all(idata, var_names):
+    """Plot the marginal distribution of every selected variable.
+
+    ArviZ >= 1 raises when the number of subplots exceeds
+    ``rcParams["plot.max_subplots"]`` (40 by default), whereas the old
+    ``arviz.plot_posterior`` only warned. Raise the limit so that all
+    requested variables are plotted.
+    """
+    n_subplots = sum(
+        max(int(np.prod(idata.posterior[name].shape[2:])), 1) for name in var_names
+    )
+    with rc_context(rc={"plot.max_subplots": max(40, n_subplots)}):
+        return azp.plot_dist(idata, var_names=list(var_names))
 
 
 class SummaryCalculator(ModelBlock):
@@ -163,7 +181,7 @@ class SummaryCalculator(ModelBlock):
             and "weight" not in n
         ]
         if len(coefs) > 0:
-            return az.plot_posterior(idata, var_names=coefs)
+            return _plot_dist_all(idata, coefs)
 
     def plot_weights(
         self,
@@ -182,7 +200,7 @@ class SummaryCalculator(ModelBlock):
         ]
         weights = [n for n in intercept_vars if n not in coefs and "weight" in n]
         if len(weights) > 0:
-            return az.plot_posterior(idata, var_names=weights)
+            return _plot_dist_all(idata, weights)
 
     def plot_relative_difference(
         self,
@@ -199,7 +217,14 @@ class SummaryCalculator(ModelBlock):
             main_effect=main_effect,
             reference=reference,
         )
-        return az.plot_posterior(relative_difference, ref_val=ref_val)
+        pc = azp.plot_dist(
+            xr.DataTree.from_dict({"posterior": relative_difference.to_dataset()})
+        )
+        if ref_val is not None:
+            for axes in pc.viz["plot"].dataset.data_vars.values():
+                for ax in np.ravel(axes.values):
+                    ax.axvline(ref_val, color="C1", linestyle="--")
+        return pc
 
 
 class BaselineActivity(SummaryCalculator):

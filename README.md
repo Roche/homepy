@@ -1,7 +1,8 @@
-# homepy
+# `homepy`
 
 <img src="./docs/images/logo.png" width="50%">
 
+![Build](https://github.com/pymc-labs/homepy/workflows/tests/badge.svg)
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 [![License](https://img.shields.io/badge/License-Apache_2.0-mediumpurple.svg)](https://opensource.org/licenses/Apache-2.0)
 
@@ -39,7 +40,7 @@ As one moves down the levels in the tree, each node can branch out producing mul
 You can do a basic install of `homepy` using pip as
 
 ```bash
-pip install git+https://github.com/Roche/homepy.git
+pip install git+https://github.com/pymc-labs/homepy.git
 ```
 
 However, to get the most out of the package, we strongly recommend that you also install jax and dask. In our github repository, we provide a conda environment file to help you install all of the optional dependencies and get the package ready to sample using GPUs.
@@ -48,7 +49,7 @@ However, to get the most out of the package, we strongly recommend that you also
 
 1. Clone homepy repository (skip this step if it was already cloned)
 
-    `git clone https://github.com/Roche/homepy.gitt`
+    `git clone git@github.com:pymc-labs/homepy.git`
 
 2. Go to cloned homepy repository directory
 
@@ -80,22 +81,20 @@ However, to get the most out of the package, we strongly recommend that you also
 
 We can run inference on the GPU using jax. To check if you can use your GPU for sampling you need to do the following:
 
-
 ```python
 import jax
-from jax.extend import backend
+from jax.lib import xla_bridge
 
 print(jax.devices())
-device_name = backend.get_backend().platform
-assert device_name == "gpu", f"Expected GPU backend, but got {device_name}"
+assert xla_bridge.get_backend().platform == "gpu"
 ```
 
-If `jax.devices()` does not show `GpuDevice` or `CudaDevice` the assertion fails, you might need to install a specific jax and jaxlib version with support for your GPU. For example, if you have CUDA version 11.0 and CuDNN 8.2, then you will need to run
+If `jax.devices()` does not show `GpuDevice` or the assertion fails, you might need to install a specific jax and jaxlib version with support for your GPU. For example, if you have CUDA version 11.0 and CuDNN 8.2, then you will need to run
 
 ```bash
 pip install "jax[cuda11_cudnn82]" -f \
 https://storage.googleapis.com/jax-releases/jax_cuda_releases.html \
-cuda version 
+cuda version
 ```
 
 Please check the [jax documentation](https://github.com/google/jax#pip-installation-gpu-cuda) for more information.

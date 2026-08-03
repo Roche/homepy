@@ -154,9 +154,11 @@ class TestComputeScalarLogLikelihood:
         y_values = np.linspace(1, 2, 10)
 
         idata = az.from_dict(
-            posterior=dict(
-                x=x_values.reshape(1, 10) if single_chain else x_values.reshape(2, 5),
-                y=y_values.reshape(1, 10) if single_chain else y_values.reshape(2, 5),
+            dict(
+                posterior=dict(
+                    x=x_values.reshape(1, 10) if single_chain else x_values.reshape(2, 5),
+                    y=y_values.reshape(1, 10) if single_chain else y_values.reshape(2, 5),
+                )
             )
         )
         assert np.all(
@@ -174,8 +176,10 @@ class TestComputeScalarLogLikelihood:
 
         x_values = st.dirichlet([1, 1, 1]).rvs(10)
         idata = az.from_dict(
-            posterior=dict(
-                x=x_values.reshape(1, 10, 3) if single_chain else x_values.reshape(2, 5, 3)
+            dict(
+                posterior=dict(
+                    x=x_values.reshape(1, 10, 3) if single_chain else x_values.reshape(2, 5, 3)
+                )
             )
         )
         assert np.all(
@@ -196,9 +200,11 @@ class TestComputeScalarLogLikelihood:
         y_values = np.linspace(1, 2, 10)
 
         idata = az.from_dict(
-            posterior=dict(
-                x=x_values.reshape(1, 10),
-                y=y_values.reshape(1, 10),
+            dict(
+                posterior=dict(
+                    x=x_values.reshape(1, 10),
+                    y=y_values.reshape(1, 10),
+                )
             )
         )
         assert np.all(
@@ -218,9 +224,11 @@ class TestComputeScalarLogLikelihood:
         y_values = np.linspace(1, 2, 10)
 
         idata = az.from_dict(
-            posterior=dict(
-                x=x_values.reshape(1, 10),
-                y=y_values.reshape(1, 10),
+            dict(
+                posterior=dict(
+                    x=x_values.reshape(1, 10),
+                    y=y_values.reshape(1, 10),
+                )
             )
         )
         assert np.all(
@@ -233,7 +241,7 @@ class TestComputeScalarLogLikelihood:
 
         x_values = np.arange(10)
 
-        idata = az.from_dict(posterior=dict(x=x_values.reshape(1, 10)))
+        idata = az.from_dict(dict(posterior=dict(x=x_values.reshape(1, 10))))
         assert np.all(compute_scalar_log_likelihood(model, idata) == 0)
 
     def test_potential_warning(self):
@@ -243,7 +251,7 @@ class TestComputeScalarLogLikelihood:
             z = pm.Normal("z", x, observed=0)
 
         x_values = np.arange(10)
-        idata = az.from_dict(posterior=dict(x=x_values.reshape(1, 10)))
+        idata = az.from_dict(dict(posterior=dict(x=x_values.reshape(1, 10))))
 
         with pytest.warns(UserWarning, match="Model contains Potentials"):
             log_like = compute_scalar_log_likelihood(model, idata)

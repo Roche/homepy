@@ -15,9 +15,9 @@
 import warnings
 from typing import Dict, Iterable, List, Optional
 
-from arviz import InferenceData
 from pandas import DataFrame
 from pytensor.tensor import TensorVariable
+from xarray import DataTree
 
 from homepy.nested_hierarchy_utils import (
     NestedHierarchy,
@@ -134,7 +134,7 @@ class ModelBlock:
 
     def make_summaries(
         self,
-        idata: InferenceData,
+        idata: DataTree,
         *,
         selected_summaries: Optional[List[str]] = None,
         config: Optional[Dict] = None,
@@ -172,7 +172,7 @@ class ModelBlock:
 
     def make_plots(
         self,
-        idata: InferenceData,
+        idata: DataTree,
         *,
         selected_plots: Optional[List[str]] = None,
         config: Optional[Dict] = None,

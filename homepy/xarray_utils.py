@@ -82,8 +82,32 @@ def decode_to_multiindexes(ds):
     return ds
 
 
+def ensure_numpy_dtypes(ds):
+    """Cast pandas extension dtypes to plain numpy dtypes.
+
+    Recent pandas versions use the pandas ``str`` extension dtype by default
+    (e.g. for ``groupby`` indexes), which xarray preserves but the netcdf
+    writers cannot encode.
+    """
+    coords = {}
+    data_vars = {}
+    for name, var in ds.variables.items():
+        if not pd.api.types.is_extension_array_dtype(var.dtype):
+            continue
+        values = np.asarray(var.values)
+        if pd.api.types.is_string_dtype(var.dtype):
+            values = values.astype(str)
+        target = coords if name in ds.coords else data_vars
+        target[name] = (var.dims, values)
+    if data_vars:
+        ds = ds.assign(data_vars)
+    if coords:
+        ds = ds.assign_coords(coords)
+    return ds
+
+
 def save_to_netcdf(ds, *args, **kwargs):
-    return encode_multiindexes(ds).to_netcdf(*args, **kwargs)
+    return ensure_numpy_dtypes(encode_multiindexes(ds)).to_netcdf(*args, **kwargs)
 
 
 def read_from_netcdf(*args, **kwargs):

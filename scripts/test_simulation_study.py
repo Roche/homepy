@@ -19,7 +19,6 @@ import subprocess
 import tempfile
 from unittest.mock import patch
 
-import arviz as az
 import numpy as np
 import pandas as pd
 import pytest
@@ -136,25 +135,27 @@ def test_prepare_dataset(ndays_fix, nweeks_fix, ninds_fix):
     assert not np.any(np.isnan(df.activity) | np.isinf(df.activity))
 
 
-mock_idata = az.InferenceData(
-    posterior=xr.Dataset(
-        {
-            "some_parameter": xr.DataArray(
-                [[0, 1]],
-                dims=["chain", "draw"],
-                coords={"chain": [0], "draw": range(2)},
-            ),
-        }
-    ),
-    sample_stats=xr.Dataset(
-        {
-            "diverging": xr.DataArray(
-                [[0, 1]],
-                dims=["chain", "draw"],
-                coords={"chain": [0], "draw": range(2)},
-            ),
-        }
-    ),
+mock_idata = xr.DataTree.from_dict(
+    {
+        "posterior": xr.Dataset(
+            {
+                "some_parameter": xr.DataArray(
+                    [[0, 1]],
+                    dims=["chain", "draw"],
+                    coords={"chain": [0], "draw": range(2)},
+                ),
+            }
+        ),
+        "sample_stats": xr.Dataset(
+            {
+                "diverging": xr.DataArray(
+                    [[0, 1]],
+                    dims=["chain", "draw"],
+                    coords={"chain": [0], "draw": range(2)},
+                ),
+            }
+        ),
+    }
 )
 mock_eo = xr.Dataset(
     dict(
@@ -262,9 +263,13 @@ def test_main(
         time_bins_column="bins",
         progress_bar=True,
     )
-    patched_rhat.assert_called_once_with(mock_eo)
-    patched_ess.assert_called_once_with(mock_eo)
-    patched_mcse.assert_called_once_with(mock_eo)
+    expected_eo_unstacked = mock_eo.unstack("sample")
+    for patched_stat in (patched_rhat, patched_ess, patched_mcse):
+        patched_stat.assert_called_once()
+        stat_args, stat_kwargs = patched_stat.call_args
+        assert stat_kwargs == dict()
+        assert len(stat_args) == 1
+        xr.testing.assert_identical(stat_args[0], expected_eo_unstacked)
     assert patched_save_to_netcdf.call_count == 2
     (eo_args, eo_kwargs), (args, kwargs) = patched_save_to_netcdf.call_args_list
     assert len(eo_args) == 2

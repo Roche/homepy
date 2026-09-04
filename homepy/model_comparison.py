@@ -15,6 +15,7 @@
 import sys
 
 import numpy as np
+import pymc as pm
 import xarray
 
 from homepy.utils import (
@@ -43,10 +44,16 @@ def DIC(idata, model):
     Read more theory here - in a paper by some of the leading authorities on Model Selection -
     dx.doi.org/10.1111/1467-9868.00353
     """
+    if not isinstance(model, pm.Model):
+        model = model.model
+
     logp_fn = get_model_logp_function(model)
 
     posterior = idata.posterior.dataset.stack(sample=("chain", "draw"))
-    var_values = [posterior[var.name] for var in logp_fn.maker.inputs]
+    # The compiled function's explicit inputs are the model's free RVs, in order.
+    # Its maker.inputs also lists implicit inputs (e.g. symbolic dim lengths),
+    # which are not part of the posterior, so we index by free RV names instead.
+    var_values = [posterior[rv.name] for rv in model.free_RVs]
     mean_var_values = [val.mean("sample") for val in var_values]
 
     mean_deviance = -2 * np.mean(

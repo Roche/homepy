@@ -120,6 +120,39 @@ class TestComparisonStatistics:
         assert np.isclose(DIC(trace, self.model), expected_res)
 
 
+class TestComparisonStatisticsWithDims:
+    """Models with named dims have symbolic dim lengths among the compiled
+    logp function's implicit inputs. BIC and DIC must not try to look those
+    up in the posterior."""
+
+    @classmethod
+    def setup_class(cls):
+        cls.n_observed = 10
+        cls.observed = np.arange(cls.n_observed)
+        with pm.Model(coords={"observation": range(cls.n_observed)}) as cls.model:
+            mu = pm.Normal("mu", dims="observation")
+            sigma = pm.HalfNormal("sigma", 1)
+            pm.StudentT(
+                "llike", nu=4, mu=mu, sigma=sigma, observed=cls.observed, dims="observation"
+            )
+
+    def test_bic_dic(self):
+        rng = np.random.default_rng(1234)
+
+        draws = 15
+        trace = az.from_dict(
+            {
+                "posterior": {
+                    "mu": rng.uniform(-10, 10, size=(2, draws, self.n_observed)),
+                    "sigma": rng.uniform(0, 5, size=(2, draws)),
+                }
+            }
+        )
+
+        assert np.isfinite(BIC(trace, self.model))
+        assert np.isfinite(DIC(trace, self.model))
+
+
 def normal_crps_single_obs(mu, sigma, obs):
     """Closed form normal CRPS computed through numerical integration for a single observation"""
     norm_cdf = stats.norm.cdf

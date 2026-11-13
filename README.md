@@ -107,3 +107,12 @@ test_gpu_sampling()
 ```
 
 If the above runs without errors, then you are ready to run inference on your GPU!
+
+## Authors
+
+The code was written in collaboration with [PyMC Labs](https://www.pymc-labs.com/). Notable contributors were:
+
+- [Luciano Paz](https://github.com/lucianopaz/)
+- [Ricardo Vieira](https://github.com/ricardov94)
+- [Maxim Kochurov](https://github.com/ferrine)
+

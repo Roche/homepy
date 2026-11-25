@@ -1,8 +1,8 @@
-# `homepy`: Bayesian Modeling of Hierarchical Time-series Data
+# Bayesian Modeling of Hierarchical Time-series Data
 
 <div align="center">
 
-<img src="./docs/images/logo.png" width="25%" alt="homepy logo">
+<img src="./docs/images/logo.png" width="30%" alt="homepy logo">
 
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-green.svg)](https://opensource.org/licenses/Apache-2.0)
@@ -41,16 +41,16 @@ Models are put together from reusable building blocks (baselines, long-term tren
 
 ## Key Features
 
-| | |
+|   |   |
 |---|---|
-| ⏱️ **Multi-scale time series** | Model short-scale (within-day) and long-scale (across-week) dynamics together in one model. |
-| 🌳 **Ragged hierarchies** | Efficiently handle nested structures such as *groups → cages → individuals*, where each level can have a different number of children. |
-| 📈 **Hierarchical Gaussian processes** | Flexible, non-parametric daily activity patterns that are partially pooled across levels of the hierarchy. |
-| 🔗 **Correlated features** | Learn correlations between several observed features through LKJ priors. |
-| 🧱 **Composable model blocks** | Build models from configurable `ModelBlock`s, or write your own custom blocks. |
-| 🎲 **Count likelihoods** | Negative Binomial, Zero-Inflated Negative Binomial, Poisson, Generalized Poisson and Normal likelihoods. |
-| 📊 **Effect sizes and model comparison** | Time-resolved effect sizes, posterior predictive checks, and BIC, DIC and ECDF-CRPS scores. |
-| 🚀 **GPU acceleration** | Sample on the GPU through JAX and NumPyro. |
+| **Multi-scale time series** | Model short-scale (within-day) and long-scale (across-week) dynamics together in one model |
+| **Ragged hierarchies** | Efficiently handle nested structures such as *groups → cages → individuals*, where each level can have a different number of children |
+| **Hierarchical Gaussian processes** | Flexible, non-parametric daily activity patterns that are partially pooled across levels of the hierarchy |
+| **Correlated features** | Learn correlations between several observed features through LKJ priors |
+| **Composable model blocks** | Build models from configurable `ModelBlock`s, or write your own custom blocks |
+| **Count likelihoods** | Negative Binomial, Zero-Inflated Negative Binomial, Poisson, Generalized Poisson and Normal likelihoods |
+| **Effect sizes and model comparison** | Time-resolved effect sizes, posterior predictive checks, and BIC, DIC and ECDF-CRPS scores |
+| **GPU acceleration** | Sample on the GPU through JAX and NumPyro |
 
 
 ## Why homepy?

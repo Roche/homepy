@@ -360,3 +360,7 @@ The code was written in collaboration with [PyMC Labs](https://www.pymc-labs.com
 - [Luciano Paz](https://github.com/lucianopaz/)
 - [Ricardo Vieira](https://github.com/ricardov94)
 - [Maxim Kochurov](https://github.com/ferrine)
+
+With additional contribution from the Roche internships for Scientific Exchange (RiSE) Programme by:
+
+- [Jess Spearing](https://github.com/JessSpearing)

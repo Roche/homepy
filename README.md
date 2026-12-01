@@ -364,3 +364,10 @@ The code was written in collaboration with [PyMC Labs](https://www.pymc-labs.com
 With additional contribution from the Roche internships for Scientific Exchange (RiSE) Programme by:
 
 - [Jess Spearing](https://github.com/JessSpearing)
+
+
+## Contributions and Community Feedback
+
+While we do not accept external code contributions or pull requests, we welcome bug reports, feature requests, suggestions, and community discussions.
+
+Please use GitHub Issues or GitHub Discussions to share your feedback.

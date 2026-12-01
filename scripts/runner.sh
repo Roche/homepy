@@ -15,4 +15,5 @@
 #   limitations under the License.
 
 export PYTENSOR_FLAGS="compiledir=$HOME/.pytensor/compiledir_$(uuidgen)"
-./scripts/simulation_study.py "$@"
+DIR=$( cd -P "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )
+"${DIR}/simulation_study.py" "$@"

@@ -22,7 +22,7 @@ while [ -L "$SOURCE" ]; do # resolve $SOURCE until the file is no longer a symli
 done
 DIR=$( cd -P "$( dirname "$SOURCE" )" >/dev/null 2>&1 && pwd )
 
-parallel ${DIR}/runner.sh --sample_gpu=False\
+parallel ${DIR}/runner.sh --sample_gpu=True\
  --savedir=simulation_study_results --create=True\
  --ndays={1} --nweeks={2} --ninds={3} --niter={4} --chains=4\
  ::: 1 2 3 ::: 2 3 5 ::: 2 3 5 7 15 ::: {0..30}

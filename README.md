@@ -36,7 +36,9 @@ Models are put together from reusable building blocks (baselines, long-term tren
 - [Quick Start](#quick-start)
 - [Documentation](#documentation)
 - [Package Overview](#package-overview)
+- [Authors](#authors)
 - [License](#license)
+- [Contributions and Community Feedback](#contributions-and-community-feedback)
 
 
 ## Key Features
@@ -347,23 +349,39 @@ homepy/
 ```
 
 
+## Authors
+
+`homepy` was developed in collaboration between F. Hoffmann-La Roche Ltd and [PyMC Labs](https://www.pymc-labs.com/).
+
+PyMC Labs contributors:
+
+- [Luciano Paz](https://github.com/lucianopaz)
+- [Ricardo Vieira](https://github.com/ricardoV94)
+- [Maxim Kochurov](https://github.com/ferrine)
+- [Adrian Seyboldt](https://github.com/aseyboldt)
+- [Thomas Wiecki](https://github.com/twiecki)
+
+Additional contributors from Roche and the Roche Internships for Scientific Exchange (RiSE) Programme:
+
+- [Balázs Bánfai](https://github.com/banfai)
+- [Jess Spearing](https://github.com/JessSpearing)
+
+<div align="center">
+<a href="https://www.pymc-labs.com/">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/images/pymc-labs-logo-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="./docs/images/pymc-labs-logo-light.png">
+    <img alt="PyMC Labs" src="./docs/images/pymc-labs-logo-light.png" width="240">
+  </picture>
+</a>
+</div>
+
+
 ## License
 
 Copyright 2026 F. Hoffmann-La Roche Ltd and PyMC Labs.
 
 This project is licensed under the [Apache License 2.0](LICENSE).
-
-### Authors
-
-The code was written in collaboration with [PyMC Labs](https://www.pymc-labs.com/). Notable contributors were:
-
-- [Luciano Paz](https://github.com/lucianopaz/)
-- [Ricardo Vieira](https://github.com/ricardov94)
-- [Maxim Kochurov](https://github.com/ferrine)
-
-With additional contribution from the Roche internships for Scientific Exchange (RiSE) Programme by:
-
-- [Jess Spearing](https://github.com/JessSpearing)
 
 
 ## Contributions and Community Feedback

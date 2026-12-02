@@ -59,7 +59,7 @@ dynamic = ["version"]
 
 [project.urls]
 
-repository = "https://github.com/pymc-labs/roche-preclinical-hd"
+repository = "https://github.com/Roche/homepy"
 
 [project.optional-dependencies]
 
